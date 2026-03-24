@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Blow Out the Candle!</title>
+    <style>
+        body { background: #000; color: white; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; margin: 0; font-family: 'Arial', sans-serif; overflow: hidden; }
+        #status { font-size: 1.5rem; margin-bottom: 20px; text-align: center; }
+        
+        /* Candle Styling */
+        .candle-container { position: relative; width: 60px; height: 200px; }
+        .candle { position: absolute; bottom: 0; width: 40px; height: 150px; background: #ffd700; border-radius: 5px; left: 10px; }
+        .flame { position: absolute; top: -40px; left: 50%; transform: translateX(-50%); width: 25px; height: 45px; background: orange; border-radius: 50% 50% 20% 20%; box-shadow: 0 0 20px orange; animation: flicker 0.1s infinite alternate; }
+        
+        @keyframes flicker { 
+            0% { transform: translateX(-50%) scale(1); } 
+            100% { transform: translateX(-50%) scale(1.1) rotate(2deg); } 
+        }
+
+        /* Surprise Elements */
+        #surprise { display: none; text-align: center; position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.9); justify-content: center; align-items: center; flex-direction: column; z-index: 10; }
+        .hidden { display: none !important; }
+        h1 { font-size: 3rem; color: #ff69b4; text-shadow: 2px 2px #fff; margin: 0; }
+        .confetti { font-size: 2rem; }
+    </style>
+</head>
+<body>
+
+    <div id="ui">
+        <div id="status">Allow Mic & Blow to extinguish!</div>
+        <div class="candle-container" id="candle-box">
+            <div class="flame" id="flame"></div>
+            <div class="candle"></div>
+        </div>
+    </div>
+
+    <div id="surprise">
+        <h1>🎉 HAPPY BIRTHDAY! 🎂</h1>
+        <div class="confetti">🐱 🎈 🍰 🐱 🎈 🍰</div>
+    </div>
+
+    <script>
+        const flame = document.getElementById('flame');
+        const surprise = document.getElementById('surprise');
+        const status = document.getElementById('status');
+        const ui = document.getElementById('ui');
+
+        async function initBlowDetection() {
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                const analyser = audioContext.createAnalyser();
+                const microphone = audioContext.createMediaStreamSource(stream);
+                
+                analyser.fftSize = 256;
+                const bufferLength = analyser.frequencyBinCount;
+                const dataArray = new Uint8Array(bufferLength);
+                microphone.connect(analyser);
+
+                function checkVolume() {
+                    analyser.getByteFrequencyData(dataArray);
+                    let values = 0;
+                    for (let i = 0; i < bufferLength; i++) values += dataArray[i];
+                    let average = values / bufferLength;
+
+                    // Adjust "60" to change sensitivity
+                    if (average > 60) {
+                        extinguish();
+                    } else {
+                        requestAnimationFrame(checkVolume);
+                    }
+                }
+                checkVolume();
+            } catch (err) {
+                status.innerText = "Please allow microphone access to blow the candle!";
+            }
+        }
+
+        function extinguish() {
+            flame.classList.add('hidden');
+            setTimeout(() => {
+                ui.style.display = 'none';
+                surprise.style.display = 'flex';
+            }, 500);
+        }
+
+        // Initialize on first click (browser policy)
+        window.addEventListener('click', () => {
+            if(status.innerText.includes("Allow")) {
+                initBlowDetection();
+                status.innerText = "Listening... BLOW!";
+            }
+        });
+    </script>
+</body>
+</html>
+
